@@ -1,0 +1,61 @@
+replicaCount: 1
+
+image:
+  repository: fengkong/model-service
+  tag: dev
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8000
+
+tls:
+  enabled: false
+  secretName: ""
+  certFile: tls.crt
+  keyFile: tls.key
+
+automountServiceAccountToken: false
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+rbac:
+  create: false
+  rules: []
+
+podSecurityContext:
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+networkPolicy:
+  enabled: false
+  allowSameNamespace: true
+  allowedIngressNamespaces:
+    - fengkong-stream
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+env:
+  MODEL_VERSION: dev-xgboost
+  MODEL_PATH: /app/model/model.json
+
+secretEnv:
+  enabled: false
+  create: false
+  name: ""
+  data: {}

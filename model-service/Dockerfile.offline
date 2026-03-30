@@ -1,0 +1,13 @@
+FROM fengkong/flink-py:1.17.2
+
+WORKDIR /app
+
+COPY app/__init__.py ./app/__init__.py
+COPY app/offline_server.py ./app/offline_server.py
+
+ENV MODEL_VERSION=dev-xgboost
+ENV PORT=8000
+
+EXPOSE 8000
+
+CMD ["python3", "-m", "app.offline_server"]

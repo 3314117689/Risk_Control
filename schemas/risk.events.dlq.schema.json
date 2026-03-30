@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fengkong.local/schemas/risk.events.dlq.schema.json",
+  "title": "RiskDlqEvent",
+  "type": "object",
+  "required": [
+    "event_id",
+    "failed_at",
+    "source_topic",
+    "target_topic",
+    "error_reason",
+    "scored_event"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "failed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source_topic": {
+      "type": "string",
+      "const": "risk.events.raw"
+    },
+    "target_topic": {
+      "type": "string",
+      "const": "risk.events.scored"
+    },
+    "error_reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "raw_event": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": true
+    },
+    "raw_payload": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "scored_event": {
+      "$ref": "https://fengkong.local/schemas/risk.events.scored.schema.json"
+    }
+  },
+  "additionalProperties": false
+}

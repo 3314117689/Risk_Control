@@ -1,0 +1,34 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "fengkong-kafka.fullname" . }}
+  labels:
+    {{- include "fengkong-kafka.labels" . | nindent 4 }}
+    app.kubernetes.io/component: kafka
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "fengkong-kafka.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: kafka
+  policyTypes:
+    - Ingress
+  ingress:
+    - {{- $hasPeers := or .Values.networkPolicy.allowSameNamespace (gt (len .Values.networkPolicy.allowedIngressNamespaces) 0) }}
+      {{- if $hasPeers }}
+      from:
+      {{- if .Values.networkPolicy.allowSameNamespace }}
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: {{ .Release.Namespace }}
+      {{- end }}
+      {{- range .Values.networkPolicy.allowedIngressNamespaces }}
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: {{ . | quote }}
+      {{- end }}
+      {{- else }}
+      {}
+      {{- end }}
+{{- end }}

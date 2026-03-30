@@ -1,0 +1,10 @@
+{{- if and .Values.rbac.create (gt (len .Values.rbac.rules) 0) }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "fengkong-kafka.fullname" . }}
+  labels:
+    {{- include "fengkong-kafka.labels" . | nindent 4 }}
+rules:
+  {{- toYaml .Values.rbac.rules | nindent 2 }}
+{{- end }}

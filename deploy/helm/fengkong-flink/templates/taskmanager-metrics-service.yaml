@@ -1,0 +1,20 @@
+{{- if .Values.metrics.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "fengkong-flink.fullname" . }}-taskmanager-metrics
+  labels:
+    {{- include "fengkong-flink.labels" . | nindent 4 }}
+    app.kubernetes.io/component: taskmanager
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: {{ include "fengkong-flink.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: taskmanager
+  ports:
+    - name: metrics
+      port: {{ .Values.metrics.prometheusPort }}
+      targetPort: metrics
+      protocol: TCP
+{{- end }}

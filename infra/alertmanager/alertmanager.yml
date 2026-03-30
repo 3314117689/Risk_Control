@@ -1,0 +1,15 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: webhook-local
+  group_by: ["alertname", "service", "severity"]
+  group_wait: 5s
+  group_interval: 30s
+  repeat_interval: 4h
+
+receivers:
+  - name: webhook-local
+    webhook_configs:
+      - url: "http://host.docker.internal:8010/alerts"
+        send_resolved: true

@@ -1,0 +1,278 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 4,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum(rate({job=~\"flink-.*\",__name__=~\".*processed_total.*\"}[5m]))",
+          "legendFormat": "processed/s",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate({job=~\"flink-.*\",__name__=~\".*success_total.*\"}[5m]))",
+          "legendFormat": "success/s",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(rate({job=~\"flink-.*\",__name__=~\".*degraded_total.*\"}[5m]))",
+          "legendFormat": "degraded/s",
+          "refId": "C"
+        },
+        {
+          "expr": "sum(rate({job=~\"flink-.*\",__name__=~\".*model_failures_total.*\"}[5m]))",
+          "legendFormat": "model_failures/s",
+          "refId": "D"
+        },
+        {
+          "expr": "sum(rate({job=~\"flink-.*\",__name__=~\".*dlq_total.*\"}[5m]))",
+          "legendFormat": "dlq/s",
+          "refId": "E"
+        }
+      ],
+      "title": "Streaming Throughput and Outcome Rates",
+      "type": "timeseries"
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 4,
+          "max": 1,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.05
+              },
+              {
+                "color": "red",
+                "value": 0.2
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "expr": "sum(rate({job=~\"flink-.*\",__name__=~\".*degraded_total.*\"}[5m])) / clamp_min(sum(rate({job=~\"flink-.*\",__name__=~\".*processed_total.*\"}[5m])), 0.0001)",
+          "legendFormat": "degraded_ratio",
+          "refId": "A"
+        }
+      ],
+      "title": "Degraded Ratio (5m)",
+      "type": "stat"
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 2
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "expr": "sum(up{job=~\"flink-.*\"})",
+          "legendFormat": "flink_targets_up",
+          "refId": "A"
+        }
+      ],
+      "title": "Flink Targets Up",
+      "type": "stat"
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 4,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      },
+      "id": 4,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum(rate({job=\"model-service\",__name__=~\"starlette_requests_total|http_requests_total|http_server_requests_seconds_count\"}[5m]))",
+          "legendFormat": "model_requests/s",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate({job=\"model-service\",__name__=~\"starlette_requests_total|http_requests_total\",status_code=~\"5..\"}[5m]))",
+          "legendFormat": "model_5xx/s",
+          "refId": "B"
+        }
+      ],
+      "title": "Model Service Request and Error Rates",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "style": "dark",
+  "tags": [
+    "fengkong",
+    "streaming",
+    "risk"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "",
+  "title": "Fengkong Streaming Overview",
+  "uid": "fengkong-streaming-overview",
+  "version": 1,
+  "weekStart": ""
+}

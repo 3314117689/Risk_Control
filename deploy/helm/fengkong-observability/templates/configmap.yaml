@@ -1,0 +1,68 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "fengkong-observability.fullname" . }}-config
+  labels:
+    {{- include "fengkong-observability.labels" . | nindent 4 }}
+data:
+  prometheus.yml: |-
+    global:
+      scrape_interval: 15s
+
+    rule_files:
+      - /etc/prometheus/rules/*.yml
+
+    scrape_configs:
+      - job_name: prometheus
+        static_configs:
+          - targets: ["127.0.0.1:9090"]
+
+      - job_name: model-service-k8s
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["{{ .Values.targets.modelService }}"]
+
+      - job_name: flink-jobmanager-k8s
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["{{ .Values.targets.flinkJobmanager }}"]
+
+      - job_name: flink-taskmanager-k8s
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["{{ .Values.targets.flinkTaskmanager }}"]
+
+  fengkong-alerts.yml: |-
+    groups:
+      - name: fengkong-streaming-alerts-k8s
+        interval: 30s
+        rules:
+          - alert: FlinkTaskmanagerDownK8s
+            expr: up{job="flink-taskmanager-k8s"} == 0
+            for: 2m
+            labels:
+              severity: critical
+              service: flink
+            annotations:
+              summary: "Flink taskmanager target is down (k8s)"
+              description: "Prometheus has not scraped flink-taskmanager-k8s successfully for more than 2 minutes."
+
+          - alert: ModelServiceDownK8s
+            expr: up{job="model-service-k8s"} == 0
+            for: 2m
+            labels:
+              severity: critical
+              service: model-service
+            annotations:
+              summary: "Model service target is down (k8s)"
+              description: "Prometheus has not scraped model-service-k8s successfully for more than 2 minutes."
+
+          - alert: DlqSpikeK8s
+            expr: sum(increase(flink_taskmanager_job_task_operator_dlq_total[5m])) > 10
+            for: 2m
+            labels:
+              severity: warning
+              service: streaming
+            annotations:
+              summary: "DLQ spike detected (k8s)"
+              description: "More than 10 DLQ events were added in 5 minutes."

@@ -1,0 +1,62 @@
+image:
+  repository: fengkong/flink-py
+  tag: "1.17.2"
+  pullPolicy: IfNotPresent
+
+jobmanager:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+taskmanager:
+  replicas: 1
+  numberOfTaskSlots: 2
+  resources:
+    requests:
+      cpu: 300m
+      memory: 768Mi
+    limits:
+      cpu: "2"
+      memory: 2Gi
+
+service:
+  type: ClusterIP
+  restPort: 8081
+  rpcPort: 6123
+  blobPort: 6124
+
+automountServiceAccountToken: false
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+rbac:
+  create: false
+  rules: []
+
+podSecurityContext:
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+networkPolicy:
+  enabled: false
+  allowSameNamespace: true
+  allowedIngressNamespaces:
+    - fengkong-monitoring
+
+metrics:
+  enabled: true
+  prometheusPort: 9249

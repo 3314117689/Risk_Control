@@ -1,0 +1,6 @@
+apiVersion: v2
+name: fengkong-kafka
+description: Minimal single-node Kafka (KRaft) for local kind rehearsal
+type: application
+version: 0.1.0
+appVersion: "3.8.0"

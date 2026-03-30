@@ -1,0 +1,16 @@
+{{- if and .Values.rbac.create (gt (len .Values.rbac.rules) 0) }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "fengkong-kafka.fullname" . }}
+  labels:
+    {{- include "fengkong-kafka.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "fengkong-kafka.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "fengkong-kafka.fullname" . }}
+{{- end }}

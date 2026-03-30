@@ -1,0 +1,43 @@
+groups:
+  - name: fengkong-streaming-alerts
+    interval: 30s
+    rules:
+      - alert: FlinkTaskmanagerDown
+        expr: up{job="flink-taskmanager"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: flink
+        annotations:
+          summary: "Flink taskmanager target is down"
+          description: "Prometheus has not scraped flink-taskmanager successfully for more than 2 minutes."
+
+      - alert: ModelServiceDown
+        expr: up{job="model-service"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: model-service
+        annotations:
+          summary: "Model service target is down"
+          description: "Prometheus has not scraped model-service successfully for more than 2 minutes."
+
+      - alert: DlqSpike
+        expr: sum(increase(flink_taskmanager_job_task_operator_dlq_total[5m])) > 10
+        for: 2m
+        labels:
+          severity: warning
+          service: streaming
+        annotations:
+          summary: "DLQ spike detected"
+          description: "More than 10 DLQ events were added in 5 minutes."
+
+      - alert: HighDegradedRatio
+        expr: (sum(increase(flink_taskmanager_job_task_operator_degraded_total[5m])) / clamp_min(sum(increase(flink_taskmanager_job_task_operator_processed_total[5m])), 1)) > 0.2
+        for: 2m
+        labels:
+          severity: warning
+          service: streaming
+        annotations:
+          summary: "High degraded ratio"
+          description: "Degraded ratio is above 20% over the last 5 minutes."

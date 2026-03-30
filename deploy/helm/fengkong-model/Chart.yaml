@@ -1,0 +1,6 @@
+apiVersion: v2
+name: fengkong-model
+description: Helm chart for fengkong model-service (FastAPI + XGBoost fallback)
+type: application
+version: 0.1.0
+appVersion: "dev-xgboost"

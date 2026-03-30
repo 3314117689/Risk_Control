@@ -1,0 +1,268 @@
+name: cd-k8s-manual
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "deploy or rollback"
+        required: true
+        default: "deploy"
+        type: choice
+        options:
+          - deploy
+          - rollback
+      with_observability:
+        description: "deploy/check observability stack"
+        required: true
+        default: true
+        type: boolean
+      enable_network_policy:
+        description: "enable baseline ingress network policies"
+        required: true
+        default: false
+        type: boolean
+      run_checks:
+        description: "run post deploy/rollback checks"
+        required: true
+        default: true
+        type: boolean
+      strict:
+        description: "fail workflow when checks are partial"
+        required: true
+        default: true
+        type: boolean
+      ensure_streaming_job:
+        description: "ensure pyflink streaming job after operation"
+        required: true
+        default: true
+        type: boolean
+      model_image_repository:
+        description: "model image repository"
+        required: true
+        default: "fengkong/model-service"
+        type: string
+      model_image_tag:
+        description: "model image tag"
+        required: true
+        default: "dev"
+        type: string
+      model_secret_name:
+        description: "optional existing secret name for model envFrom"
+        required: true
+        default: ""
+        type: string
+      model_tls_enabled:
+        description: "enable HTTPS on model-service pod"
+        required: true
+        default: false
+        type: boolean
+      model_tls_secret_name:
+        description: "k8s tls secret for model-service (tls.crt/tls.key)"
+        required: true
+        default: ""
+        type: string
+      model_tls_verify:
+        description: "MODEL_TLS_VERIFY for Flink client (true/false)"
+        required: true
+        default: ""
+        type: string
+      rotate_model_tls_secret:
+        description: "rotate model TLS secret before deploy (requires MODEL_TLS_CERT_B64/MODEL_TLS_KEY_B64)"
+        required: true
+        default: false
+        type: boolean
+      model_tls_warning_days:
+        description: "warning threshold for TLS cert validity check"
+        required: true
+        default: "30"
+        type: string
+      flink_image_repository:
+        description: "flink image repository"
+        required: true
+        default: "fengkong/flink-py"
+        type: string
+      flink_image_tag:
+        description: "flink image tag"
+        required: true
+        default: "1.17.2"
+        type: string
+      kafka_image_repository:
+        description: "kafka image repository"
+        required: true
+        default: "apache/kafka"
+        type: string
+      kafka_image_tag:
+        description: "kafka image tag"
+        required: true
+        default: "3.8.0"
+        type: string
+      observability_image_repository:
+        description: "prometheus image repository"
+        required: true
+        default: "prom/prometheus"
+        type: string
+      observability_image_tag:
+        description: "prometheus image tag"
+        required: true
+        default: "v2.54.1"
+        type: string
+      model_revision:
+        description: "rollback target revision (0=previous)"
+        required: true
+        default: "0"
+        type: string
+      flink_revision:
+        description: "rollback target revision (0=previous)"
+        required: true
+        default: "0"
+        type: string
+      kafka_revision:
+        description: "rollback target revision (0=previous)"
+        required: true
+        default: "0"
+        type: string
+      observability_revision:
+        description: "rollback target revision (0=previous)"
+        required: true
+        default: "0"
+        type: string
+
+jobs:
+  k8s-cd:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: "v1.31.0"
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: "v3.20.0"
+
+      - name: Configure kubeconfig
+        shell: bash
+        run: |
+          if [ -z "${KUBECONFIG_B64}" ]; then
+            echo "KUBECONFIG_B64 secret is empty"
+            exit 1
+          fi
+          mkdir -p "$HOME/.kube"
+          echo "$KUBECONFIG_B64" | base64 -d > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+
+      - name: Rotate model TLS secret (optional)
+        if: ${{ inputs.action == 'deploy' && inputs.model_tls_enabled && inputs.rotate_model_tls_secret }}
+        shell: pwsh
+        env:
+          MODEL_TLS_CERT_B64: ${{ secrets.MODEL_TLS_CERT_B64 }}
+          MODEL_TLS_KEY_B64: ${{ secrets.MODEL_TLS_KEY_B64 }}
+        run: |
+          $secretName = "${{ inputs.model_tls_secret_name }}".Trim()
+          if ([string]::IsNullOrWhiteSpace($secretName)) {
+            throw "model_tls_secret_name is required when rotate_model_tls_secret=true."
+          }
+          if ([string]::IsNullOrWhiteSpace($env:MODEL_TLS_CERT_B64)) {
+            throw "MODEL_TLS_CERT_B64 secret is empty."
+          }
+          if ([string]::IsNullOrWhiteSpace($env:MODEL_TLS_KEY_B64)) {
+            throw "MODEL_TLS_KEY_B64 secret is empty."
+          }
+
+          kubectl create namespace fengkong --dry-run=client -o yaml | kubectl apply -f -
+
+          $certPath = Join-Path $env:RUNNER_TEMP "model-tls.crt"
+          $keyPath = Join-Path $env:RUNNER_TEMP "model-tls.key"
+          try {
+            [System.IO.File]::WriteAllBytes($certPath, [System.Convert]::FromBase64String($env:MODEL_TLS_CERT_B64))
+          } catch {
+            throw "MODEL_TLS_CERT_B64 is not valid base64."
+          }
+          try {
+            [System.IO.File]::WriteAllBytes($keyPath, [System.Convert]::FromBase64String($env:MODEL_TLS_KEY_B64))
+          } catch {
+            throw "MODEL_TLS_KEY_B64 is not valid base64."
+          }
+
+          $warningDays = [int]"${{ inputs.model_tls_warning_days }}"
+          ./scripts/rotate-model-tls-secret.ps1 `
+            -Namespace "fengkong" `
+            -ReleaseName "fengkong-model" `
+            -SecretName $secretName `
+            -CertFile $certPath `
+            -KeyFile $keyPath `
+            -WarningDays $warningDays `
+            -NoRestart `
+            -Strict
+
+      - name: Deploy stack
+        if: ${{ inputs.action == 'deploy' }}
+        shell: pwsh
+        env:
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+        run: |
+          $withObs = [System.Convert]::ToBoolean("${{ inputs.with_observability }}")
+          $enableNp = [System.Convert]::ToBoolean("${{ inputs.enable_network_policy }}")
+          $modelTlsEnabled = [System.Convert]::ToBoolean("${{ inputs.model_tls_enabled }}")
+          $runChecks = [System.Convert]::ToBoolean("${{ inputs.run_checks }}")
+          $strict = [System.Convert]::ToBoolean("${{ inputs.strict }}")
+          $ensureJob = [System.Convert]::ToBoolean("${{ inputs.ensure_streaming_job }}")
+
+          ./scripts/deploy-k8s-stack.ps1 `
+            -WithObservability:$withObs `
+            -EnableNetworkPolicy:$enableNp `
+            -SkipChecks:$(-not $runChecks) `
+            -SkipStartStreamingJob:$(-not $ensureJob) `
+            -Strict:$strict `
+            -ModelImageRepository "${{ inputs.model_image_repository }}" `
+            -ModelImageTag "${{ inputs.model_image_tag }}" `
+            -ModelSecretName "${{ inputs.model_secret_name }}" `
+            -ModelApiKey "$env:MODEL_API_KEY" `
+            -ModelTlsEnabled:$modelTlsEnabled `
+            -ModelTlsSecretName "${{ inputs.model_tls_secret_name }}" `
+            -ModelTlsVerify "${{ inputs.model_tls_verify }}" `
+            -FlinkImageRepository "${{ inputs.flink_image_repository }}" `
+            -FlinkImageTag "${{ inputs.flink_image_tag }}" `
+            -KafkaImageRepository "${{ inputs.kafka_image_repository }}" `
+            -KafkaImageTag "${{ inputs.kafka_image_tag }}" `
+            -ObservabilityImageRepository "${{ inputs.observability_image_repository }}" `
+            -ObservabilityImageTag "${{ inputs.observability_image_tag }}"
+
+      - name: Restart model deployment after TLS rotation
+        if: ${{ inputs.action == 'deploy' && inputs.model_tls_enabled && inputs.rotate_model_tls_secret }}
+        shell: pwsh
+        run: |
+          kubectl rollout restart deployment/fengkong-model -n fengkong
+          kubectl rollout status deployment/fengkong-model -n fengkong --timeout=240s
+
+      - name: Rollback stack
+        if: ${{ inputs.action == 'rollback' }}
+        shell: pwsh
+        env:
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+        run: |
+          $withObs = [System.Convert]::ToBoolean("${{ inputs.with_observability }}")
+          $modelTlsEnabled = [System.Convert]::ToBoolean("${{ inputs.model_tls_enabled }}")
+          $runChecks = [System.Convert]::ToBoolean("${{ inputs.run_checks }}")
+          $strict = [System.Convert]::ToBoolean("${{ inputs.strict }}")
+          $ensureJob = [System.Convert]::ToBoolean("${{ inputs.ensure_streaming_job }}")
+
+          ./scripts/rollback-k8s-stack.ps1 `
+            -WithObservability:$withObs `
+            -EnsureStreamingJob:$ensureJob `
+            -SkipChecks:$(-not $runChecks) `
+            -Strict:$strict `
+            -ModelApiKey "$env:MODEL_API_KEY" `
+            -ModelTlsEnabled:$modelTlsEnabled `
+            -ModelTlsVerify "${{ inputs.model_tls_verify }}" `
+            -ModelTlsSecretName "${{ inputs.model_tls_secret_name }}" `
+            -ModelRevision ([int]"${{ inputs.model_revision }}") `
+            -FlinkRevision ([int]"${{ inputs.flink_revision }}") `
+            -KafkaRevision ([int]"${{ inputs.kafka_revision }}") `
+            -ObservabilityRevision ([int]"${{ inputs.observability_revision }}")
